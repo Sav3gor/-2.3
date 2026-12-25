@@ -1,7 +1,7 @@
 // taskflow/src/services/taskflowApi.js
 // Окремий клієнт HTTP API. Pinia та IndexedDB поки не змінюємо.
 const API_BASE_URL =
-import.meta.env?.VITE_TASKFLOW_API_URL || 'http://localhost:8787'
+  import.meta.env?.VITE_TASKFLOW_API_URL ?? (import.meta.env?.PROD ? '' : 'http://localhost:8787')
 
 export async function apiRequest(path, { timeout = 8000, ...options } = {}) {
   const controller = new AbortController()

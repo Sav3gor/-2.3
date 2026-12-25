@@ -5,6 +5,18 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   plugins: [
     vue(),
+    {
+      name: 'taskflow-api-client',
+      apply: 'build',
+      buildStart() {
+        this.emitFile({
+          type: 'chunk',
+          id: './src/services/taskflowApi.js',
+          fileName: 'src/services/taskflowApi.js',
+          preserveSignature: 'strict',
+        });
+      },
+    },
     VitePWA({
       registerType: 'autoUpdate',
 
@@ -36,6 +48,7 @@ export default defineConfig({
 
       workbox: {
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api(\/|$)/],
         globPatterns: ['**/*.{html,js,css,png,svg,ico,woff2}'],
         cleanupOutdatedCaches: true,
       },
