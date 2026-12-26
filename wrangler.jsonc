@@ -10,5 +10,12 @@
       "/api/*"
     ]
   },
-  "main": "./taskflow-api/src/index.js"
+  "main": "./taskflow-api/src/index.js",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "taskflow-db",
+      "database_id": "5bff9600-876d-4d91-baca-9e20441c5033"
+    }
+  ]
 }
