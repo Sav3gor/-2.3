@@ -1,4 +1,4 @@
-# TaskFlow • КП 2-12
+# TaskFlow • КП 2-13
 
 Збережіть сусідні каталоги my-app і taskflow-api. У кожному виконайте npm install та npm run dev в окремому терміналі. У taskflow-api команда npm test перевіряє обробник напряму, а API_URL=http://localhost:8787 npm test перевіряє запущений сервер. Потрібен Node.js 24+.
 

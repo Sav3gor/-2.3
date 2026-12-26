@@ -1,4 +1,8 @@
-const base = (import.meta.env.VITE_API_URL || 'http://localhost:8787').replace(/\/$/, '');
+const base = (
+  import.meta.env.VITE_API_URL
+  || import.meta.env.VITE_TASKFLOW_API_URL
+  || (import.meta.env.DEV ? 'http://localhost:8787' : '')
+).replace(/\/$/, '');
 
 async function request(path, method = 'GET', data) {
   const options = { method };
