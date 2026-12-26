@@ -1,4 +1,6 @@
 // taskflow-api/src/index.js
+import { handleApi } from './d1-api.js';
+
 // Навчальний REST API для TaskFlow. Дані демонстраційні (без БД).
 const DEMO_TASKS = [
   {
@@ -87,89 +89,7 @@ function validateTask(payload) {
 }
 
 export default {
-  async fetch(request) {
-    const url = new URL(request.url)
-    const path = url.pathname.replace(/\/+$/, '') || '/'
-    const method = request.method.toUpperCase()
-    const origin = request.headers.get('Origin')
-    const cors = corsHeaders(origin)
-    if (method === 'OPTIONS') {
-      if (origin && !ALLOWED_ORIGINS.has(origin)) {
-        return new Response(null, { status: 403, headers: cors })
-      }
-      return new Response(null, { status: 204, headers: cors })
-    }
-    if (path === '/api/health') {
-      if (method !== 'GET') return methodNotAllowed(cors, 'GET, OPTIONS')
-      return jsonResponse({ status: 'ok', service: 'taskflow-api' }, 200, cors)
-    }
-    if (path === '/api/tasks') {
-      if (method !== 'GET') return methodNotAllowed(cors, 'GET, OPTIONS')
-      const status = url.searchParams.get('status')
-      const search = (url.searchParams.get('q') ?? '').trim().toLowerCase()
-      if (status !== null && !STATUSES.includes(status)) {
-        return jsonResponse({ error: 'Validation Error', fields: {
-          status: 'Невідомий статус фільтра.',
-        } }, 422, cors)
-      }
-
-      const priority = url.searchParams.get('priority')
-      if (priority !== null && !PRIORITIES.includes(priority)) {
-        return jsonResponse({error:'Validation Error', fields:{priority:'Невідомий пріоритет.'}},422,cors)
-      }
-      const page = {limit: DEMO_TASKS.length, offset: 0}
-      for (const key of Object.keys(page)) {
-        const value = url.searchParams.get(key)
-        if (value === null) continue
-        if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
-          return jsonResponse({error:'Validation Error', fields:{[key]:'Очікується ціле невід’ємне число.'}},422,cors)
-        }
-        page[key] = Number(value)
-      }
-      const items = DEMO_TASKS.filter((task) =>
-        (!status || task.status === status) &&
-        (!priority || task.priority === priority) &&
-        (!search || `${task.title} ${task.description}`.toLowerCase().includes(search)),
-      )
-
-      return jsonResponse({data:items.slice(page.offset,page.offset+page.limit), total:items.length},200,cors)
-    }
-    if (path === '/api/stats') {
-      if (method !== 'GET') return methodNotAllowed(cors, 'GET, OPTIONS')
-      const counts = {todo:0, progress:0, done:0}
-      for (const task of DEMO_TASKS) counts[task.status]++
-      return jsonResponse({ total: DEMO_TASKS.length, ...counts }, 200, cors)
-    }
-    const taskRoute = path.match(/^\/api\/tasks\/(\d+)$/)
-    if (taskRoute) {
-      if (method !== 'GET') return methodNotAllowed(cors, 'GET, OPTIONS')
-
-      const task = DEMO_TASKS.find((item) => item.id === Number(taskRoute[1]))
-      if (!task) {
-        return jsonResponse({ error: 'Not Found', message: 'Завдання не знайдено.' }, 404, cors)
-      }
-      return jsonResponse({ data: task }, 200, cors)
-    }
-
-    if (path === '/api/tasks/validate') {
-      if (method !== 'POST') return methodNotAllowed(cors, 'POST, OPTIONS')
-      let payload
-      try {
-        payload = await request.json()
-      } catch {
-        return jsonResponse({ error: 'Bad Request', message: 'Некоректний JSON.' }, 400, cors)
-      }
-      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-        return jsonResponse({ error: 'Bad Request', message: 'Очікується JSON-об’єкт.' }, 400, cors)
-      }
-      const result = validateTask(payload)
-      if (Object.keys(result.errors).length > 0) {
-        return jsonResponse({ error: 'Validation Error', fields: result.errors }, 422, cors)
-      }
-
-      return jsonResponse({ valid: true, normalized: result.normalized,
-      message: 'Дані перевірено. Збереження до D1 буде в роботі № 10.' }, 200, cors)
-    }
-    return jsonResponse({ error: 'Not Found', message: 'Маршрут не знайдено.' }, 404, cors)
+  async fetch(request, env) {
+    return handleApi(request, env);
   },
-}
+};
