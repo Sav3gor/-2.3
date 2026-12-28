@@ -89,6 +89,7 @@
 .tf3-page .page-content { background: #0b1423; }
 .tf3-page { --f7-navbar-bg-color: #142237; --f7-navbar-text-color: #edf4ff;
   --f7-toolbar-bg-color: #142237; --f7-theme-color: #58c7ef; }
+.tf3-page .navbar .link { color: #8cdeff; }
 .tf3-page .app-tabbar .app-link-active { color: #58c7ef; }
 .tf3-page .app-tabbar .link { color: #adbed3; }
 .tf3-select-task { border: 0; padding: 0; background: none; color: inherit;

@@ -1,36 +1,18 @@
 # TaskFlow • КП 2-13
 
-Збережіть сусідні каталоги my-app і taskflow-api. У кожному виконайте npm install та npm run dev в окремому терміналі. У taskflow-api команда npm test перевіряє обробник напряму, а API_URL=http://localhost:8787 npm test перевіряє запущений сервер. Потрібен Node.js 24+.
+Використовуйте Node.js 24+ у Linux. Запускайте команди з taskflow-api після встановлення залежностей в обох проєктах.
 
-Базова адреса http://localhost:8787. У Vite її можна змінити через VITE_TASKFLOW_API_URL.
+- `npm test` перевіряє обробник та клієнт через тимчасову SQLite-базу з міграцією проєкту. Перезапускається потік Node.js.
+- `npm test -- --wrangler` виконує ті ж перевірки через локальний Wrangler. Тест створює тимчасову D1, перезапускає Worker і видаляє лише тимчасову базу. Потрібен доступ до локальних портів. Вивід містить коди і відповіді API.
 
-- GET /api/health → {"status":"ok","service":"taskflow-api"}
-- GET /api/tasks → data (масив) та total (кількість після фільтрації до пагінації). Параметри status (todo, progress, done), priority (low, medium, high), q (частина назви або опису), limit та offset (цілі невід’ємні). GET /api/tasks?q=kanban&priority=high повертає запис 2.
-- GET /api/tasks/1 → об’єкт data з id 1. Невідомий ID або шлях дає 404.
-- GET /api/stats → {"total":3,"todo":1,"progress":1,"done":1}
-- POST /api/tasks/validate приймає application/json. Назва має містити 1–120 символів, опис до 500. Збереження немає.
+## Перевірка у браузері
 
-```json
-{"title":" REST "}
-```
-Відповідь 200
-```json
-{"valid":true,"normalized":{"title":"REST","description":"","status":"todo","priority":"medium"},"message":"Дані перевірено. Збереження до D1 буде в роботі № 10."}
-```
+1. У taskflow-api виконайте `npx wrangler d1 migrations apply taskflow-db --local`, потім `npm run dev`.
+2. У другому терміналі з my-app виконайте `VITE_API_URL=http://localhost:8787 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort`.
+3. Відкрийте http://127.0.0.1:5173, перейдіть у «Серверні дані». Створіть навчальний проєкт і завдання, змініть назву проєкту, пріоритет і статус завдання. Оновіть сторінку.
+4. Зупиніть тільки Worker через Ctrl+C. Натисніть «Оновити дані» та перевірте повідомлення про відсутність зв’язку. Запустіть Worker знову і повторіть оновлення. Перевірте той самий UUID у Network.
+5. Видаліть тестовий проєкт. Завдання має залишитися без проєкту. Видаліть тестове завдання, перевірте 404 за його UUID та відсутність запису через локальний SQL.
 
-400 означає пошкоджений JSON або неправильну структуру, 405 — непідтримуваний метод, 422 — невірні поля чи фільтри. OPTIONS повертає 204 для localhost або 127.0.0.1 на порту 5173 через HTTP і 403 для стороннього Origin.
+GET /api/health перевіряє D1. Для /api/projects і /api/tasks доступні GET та POST. Для записів /:id доступні GET, PUT, DELETE. Фільтри списку завдань — status, q, limit (до 100), offset. GET /api/statistics групує завдання за статусом.
 
-У Google Chrome відкрийте http://localhost:5173, DevTools → Network, потім Console. Виконайте по черзі.
-
-```js
-const api = await import('/src/services/taskflowApi.js')
-await api.getHealth()
-await api.getTasks()
-await api.getTasks({status:'done'})
-await api.getTask(1)
-await api.validateTask({title:'REST'})
-await api.validateTask({title:''}).catch(e=>console.log(e.status,e.details))
-await api.getStats()
-```
-
-Зафіксуйте термінал Wrangler, відповіді GET, Network → validate → Headers, Payload та Response для 200 і 422. Перевірте OPTIONS перед першим POST. Локальні завдання мають залишитися без змін.
+До налаштування контролю доступу використовуйте лише локальне середовище.

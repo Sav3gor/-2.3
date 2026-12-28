@@ -1,7 +1,7 @@
-const base = (
-  import.meta.env.VITE_API_URL
-  || import.meta.env.VITE_TASKFLOW_API_URL
-  || (import.meta.env.DEV ? 'http://localhost:8787' : '')
+const base = import.meta.env?.PROD ? '' : (
+  import.meta.env?.VITE_API_URL
+  || import.meta.env?.VITE_TASKFLOW_API_URL
+  || (import.meta.env?.DEV ? 'http://localhost:8787' : '')
 ).replace(/\/$/, '');
 
 async function request(path, method = 'GET', data) {
@@ -10,7 +10,12 @@ async function request(path, method = 'GET', data) {
     options.headers = { 'Content-Type': 'application/json' };
     options.body = JSON.stringify(data);
   }
-  const response = await fetch(`${base}/api${path}`, options);
+  let response;
+  try {
+    response = await fetch(`${base}/api${path}`, options);
+  } catch {
+    throw new Error('Немає зв’язку із сервером. Перевірте підключення та натисніть «Оновити дані».');
+  }
   if (response.status === 204) return null;
   const payload = await response.json();
   if (!response.ok) {

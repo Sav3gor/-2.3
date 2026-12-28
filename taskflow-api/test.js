@@ -1,56 +1,103 @@
-import assert from 'node:assert/strict'
-import worker from './src/index.js'
-import * as api from '../my-app/src/services/taskflowApi.js'
-const base = process.env.API_URL || 'http://localhost:8787'
-const send = process.env.API_URL ? fetch : req => worker.fetch(req)
-const origin = 'http://localhost:5173'
-const post = '/tasks/validate'
-const cases = [
- ['/health',200,{status:'ok'}], ['/tasks',200,{total:3}],
- ['/tasks?status=done',200,{total:1}], ['/tasks?q=kanban',200,{total:1}],
- ['/tasks/1',200,{data:{id:1}}], ['/tasks/999',404,{error:'Not Found'}],
- ['/tasks?status=invalid',422,'status'],
- [post,200,{valid:true,normalized:{title:'REST',status:'todo',priority:'medium'}},{title:' REST '}],
- [post,422,'title',{title:' '}], [post,400,{error:'Bad Request'},'{'],
- ['/tasks',405,{error:'Method Not Allowed'},null,'DELETE'],
- [post,204,{},null,'OPTIONS'],
- ['/tasks?priority=high',200,{total:1}], ['/tasks?priority=x',422,'priority'],
- ['/tasks?limit=1&offset=1',200,{total:3,data:[{id:2}]}],
- ['/tasks?limit=-1',422,'limit'], ['/tasks?offset=1.5',422,'offset'],
- ['/stats',200,{total:3,todo:1,progress:1,done:1}], ['/missing',404,{error:'Not Found'}],
- [post,422,'title',{title:'a'.repeat(121)}],
- [post,422,'description',{title:'a',description:'b'.repeat(501)}],
- [post,422,'status',{title:'a',status:'x'}], [post,422,'priority',{title:'a',priority:'x'}],
- [post,200,{valid:true},{title:'a'.repeat(120),description:'b'.repeat(500)}],
- [post,400,{error:'Bad Request'},[]],
- [post,403,{},null,'OPTIONS','https://example.org']
-]
-for (const [i,[path,code,expected,input,method=input?'POST':'GET',Origin=origin]] of cases.entries()) {
- const headers = {Origin}
- if (input) headers['Content-Type']='application/json'
- if (method==='OPTIONS') Object.assign(headers,{'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'})
- const body = input ? typeof input==='string'?input:JSON.stringify(input) : undefined
- const r = await send(new Request(base+'/api'+path,{method,headers,body}))
- assert.equal(r.status,code,path)
- assert.equal(r.headers.get('Access-Control-Allow-Origin'),code===403?null:origin)
- if (code===204) assert.match(r.headers.get('Access-Control-Allow-Methods'),/POST/)
- const data = code===204||code===403 ? {} : await r.json()
- if (typeof expected==='string') assert.ok(data.fields[expected])
- else assert.partialDeepStrictEqual(data,expected)
- console.log(String(i+1).padStart(2,'0'),method,'/api'+path,'->',r.status)
- if (i<5 || i===7 || i===8 || i===17) {
-  if(body) console.log(body)
-  console.log(JSON.stringify(data,null,2))
- }
- if(code===204) for(const [k,v] of r.headers) if(k.startsWith('access')) console.log(k,v)
+import assert from 'node:assert/strict';
+import { localWrangler } from './tests/local-wrangler.js';
+import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Worker } from 'node:worker_threads';
+import { DatabaseSync } from 'node:sqlite';
+import { projectsApi, tasksApi } from '../my-app/src/services/d1-client.js';
+
+const dir = mkdtempSync(join(tmpdir(), 'taskflow-'));
+const file = join(dir, 'test.sqlite');
+const origin = 'http://localhost:5173';
+const originalFetch = globalThis.fetch;
+const local = process.argv.includes('--wrangler') ? localWrangler(dir) : null;
+let thread;
+function start(init = false) {
+  if (local) return local.start(init);
+  thread = new Worker(new URL('./tests/sqlite-worker.js', import.meta.url), { workerData: { file, init } });
 }
-globalThis.fetch=(url,options)=>send(new Request(url.replace('http://localhost:8787',base),options))
-assert.equal((await api.getHealth()).status,'ok')
-assert.equal((await api.getTask(1)).data.id,1)
-assert.equal((await api.getTasks({search:'KANBAN',priority:'high',limit:1,offset:0})).data[0].id,2)
-assert.equal((await api.validateTask({title:'Test'})).valid,true)
-await assert.rejects(api.validateTask({title:''}),e=>e.status===422 && !!e.details.fields.title)
-assert.equal((await api.getStats()).total,3)
-globalThis.fetch=(_,opts)=>new Promise((resolve,reject)=>opts.signal.onabort=()=>reject(opts.signal.reason))
-await assert.rejects(api.apiRequest('/api/health',{timeout:5}),/Перевищено/)
-console.log('PASS: 26 cases + client and timeout checks')
+async function stop() {
+  if (local) return local.stop();
+  const exited = once(thread, 'exit');
+  thread.postMessage({});
+  assert.equal((await exited)[0], 0);
+  thread = undefined;
+}
+// Sequential calls only. No HTTP traffic or production credentials.
+globalThis.fetch = async (path, options = {}) => {
+  if (local) return originalFetch(local.url(path), { ...options, redirect: 'error', signal: AbortSignal.timeout(5000) });
+  if (!thread) throw new TypeError('Failed to fetch');
+  const result = once(thread, 'message');
+  thread.postMessage({ url: new URL(path, 'http://localhost:8787').href, options });
+  const [r] = await result;
+  return new Response(r.body || null, r);
+};
+async function check(method, path, expected, value) {
+  const body = typeof value === 'string' ? value : JSON.stringify(value);
+  const headers = { Origin: origin, 'Content-Type': 'application/json' };
+  const r = await fetch('/api/' + path, { method, body, headers });
+  const text = await r.text();
+  assert.equal(r.status, expected, method + ' ' + path + ' ' + text);
+  if (expected === 204) assert.equal(text, '');
+  const data = text ? JSON.parse(text) : {};
+  if (expected >= 400) assert.ok(data.error);
+  if (method === 'OPTIONS') {
+    assert.equal(r.headers.get('access-control-allow-origin'), origin);
+    assert.match(r.headers.get('access-control-allow-methods'), /DELETE/);
+  }
+  console.log(method, path, r.status, text);
+  return data;
+}
+try {
+  await start(true);
+  assert.equal((await check('GET','health',200)).database, 'connected');
+  const { data:p } = await check('POST','projects',201,{name:'Навчальний проєкт'});
+  assert.match(p.id,/^[a-f0-9-]{36}$/);
+  assert.deepEqual((await check('GET','projects/'+p.id,200)).data,p);
+  const { data:t } = await check('POST','tasks',201,{title:'Перевірка D1',projectId:p.id});
+  assert.equal(t.projectId,p.id);
+  const task = 'tasks/'+t.id;
+  const changed = (await check('PUT',task,200,{...t,status:'done',priority:'high'})).data;
+  assert.equal(changed.status,'done');
+  assert.equal(changed.priority,'high');
+  await projectsApi.update(p.id,{name:'КП 2-13'});
+  await stop();
+  await start();
+  assert.deepEqual((await check('GET','tasks',200)).data,[changed]);
+  assert.equal((await projectsApi.get(p.id)).name,'КП 2-13');
+  await check('POST','tasks',400,{title:' '});
+  await check('POST','tasks',400,{title:'X',status:'invalid'});
+  assert.equal((await check('POST','tasks',400,{title:'X',projectId:'missing'})).error,'Project not found');
+  await check('GET','tasks/nonexistent',404);
+  await check('DELETE','projects/'+p.id,204);
+  assert.equal((await check('GET',task,200)).data.projectId,null);
+  assert.deepEqual((await check('GET','tasks?status=done&q=D1&limit=1',200)).data.map(x=>x.id),[t.id]);
+  assert.equal((await check('GET','tasks?status=todo',200)).data.length,0);
+  assert.equal((await check('GET','tasks?q=missing',200)).data.length,0);
+  assert.equal((await check('GET','tasks?offset=1',200)).data.length,0);
+  assert.deepEqual((await check('GET','statistics',200)).data,[{status:'done',count:1}]);
+  for (const query of ['limit=101','offset=-1','status=invalid']) await check('GET','tasks?'+query,400);
+  await check('DELETE',task,204);
+  await check('GET',task,404);
+  await check('DELETE',task,404);
+  await check('POST','tasks',400,'{');
+  await check('OPTIONS','tasks',204);
+  await stop();
+  if (local) local.verifyEmpty();
+  else {
+    const db = new DatabaseSync(file,{readOnly:true});
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n,0);
+    db.close();
+  }
+  await assert.rejects(tasksApi.list(),/Немає зв’язку/);
+  await start();
+  assert.deepEqual(await tasksApi.list(),[]);
+  console.log(local ? 'PASS — Wrangler, локальна D1 та відновлення клієнта' : 'PASS — SQLite, перезапуск потоку та відновлення API-клієнта');
+} finally {
+  globalThis.fetch = originalFetch;
+  if (local) await local.stop();
+  if (thread) await thread.terminate();
+  rmSync(dir,{recursive:true,force:true});
+}
