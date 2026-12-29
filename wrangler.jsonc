@@ -15,7 +15,11 @@
     {
       "binding": "DB",
       "database_name": "taskflow-db",
-      "database_id": "5bff9600-876d-4d91-baca-9e20441c5033"
+      "database_id": "5bff9600-876d-4d91-baca-9e20441c5033",
+      "migrations_dir": "taskflow-api/migrations"
     }
+  ],
+  "compatibility_flags": [
+    "nodejs_compat"
   ]
 }

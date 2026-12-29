@@ -5,18 +5,6 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   plugins: [
     vue(),
-    {
-      name: 'taskflow-api-client',
-      apply: 'build',
-      buildStart() {
-        this.emitFile({
-          type: 'chunk',
-          id: './src/services/taskflowApi.js',
-          fileName: 'src/services/taskflowApi.js',
-          preserveSignature: 'strict',
-        });
-      },
-    },
     VitePWA({
       registerType: 'autoUpdate',
 
@@ -56,7 +44,8 @@ export default defineConfig({
   ],
 
   server: {
-    host: '0.0.0.0',
+    proxy: { "/api": "http://127.0.0.1:8787" },
+    host: "127.0.0.1",
     port: 5173,
   },
 });

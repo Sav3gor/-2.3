@@ -1,0 +1,186 @@
+.secure {
+  height: 100%;
+  overflow: auto;
+  background: #f2f6fa;
+  color: #132940;
+  font: 16px/1.4 system-ui;
+  padding: 0 max(16px, calc((100% - 1040px) / 2)) 45px;
+  box-sizing: border-box;
+}
+.secure header,
+.secure nav,
+.secure .brand,
+.secure .pair {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.secure header {
+  justify-content: space-between;
+  padding: 20px 0;
+  border-bottom: 1px solid #d4dfe9;
+  overflow-wrap: anywhere;
+}
+.secure .brand {
+  font-size: 22px;
+  font-weight: 750;
+}
+.secure b {
+  background: #006e70;
+  border-radius: 11px;
+  padding: 3px 10px;
+  color: white;
+}
+.secure .tf-panel {
+  border: 1px solid #d4dfe9;
+  background: white;
+  border-radius: 17px;
+  padding: 24px;
+  box-shadow: 0 5px 18px #1e38540a;
+}
+.secure .access {
+  max-width: 390px;
+  margin: clamp(18px, 6vh, 70px) auto;
+}
+.secure h1,
+.secure h2,
+.secure h3 {
+  line-height: 1.25;
+  margin: 0 0 14px;
+}
+.secure h1 {
+  font-size: 26px;
+}
+.secure h2 {
+  font-size: 21px;
+}
+.secure h3 {
+  font-size: 19px;
+  margin: 8px 0;
+}
+.secure label {
+  display: block;
+  color: #314960;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 12px 0;
+}
+.secure input,
+.secure textarea,
+.secure select {
+  font: 16px system-ui;
+  color: #122b41;
+  background: #fbfdff;
+  box-sizing: border-box;
+  border: 1px solid #afc2d2;
+  border-radius: 8px;
+  padding: 10px;
+  width: 100%;
+  margin: 5px 0 0;
+  outline-color: teal;
+}
+.secure select {
+  appearance: auto;
+}
+.secure button {
+  font: 600 14px system-ui;
+  color: #006467;
+  cursor: pointer;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: #e3f1f1;
+}
+.secure button:hover {
+  filter: brightness(0.94);
+}
+.secure button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.secure form button {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+}
+.secure .primary,
+.secure button[aria-pressed='true'] {
+  background: #006c6e;
+  color: white;
+}
+.secure .out {
+  margin-left: auto;
+}
+.secure nav {
+  margin: 19px 0;
+}
+.secure .columns {
+  display: grid;
+  grid-template-columns: minmax(300px, 40%) 1fr;
+  gap: 30px;
+  align-items: start;
+}
+.secure .tf-list {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.secure article {
+  margin-bottom: 14px;
+}
+.secure small,
+.secure .empty {
+  color: #506881;
+}
+.secure .pair label {
+  flex: 1;
+  min-width: 116px;
+  margin: 0;
+}
+.secure .danger,
+.secure [role='alert'] {
+  color: #a02c37;
+  background: #fff1f2;
+  padding: 10px;
+  margin-left: 6px;
+}
+.secure .badge14 {
+  background: #d9f6ec;
+  color: #136249;
+  padding: 4px 10px;
+  border-radius: 12px;
+  margin-right: 10px;
+}
+@media (max-width: 720px) {
+  .secure .columns {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .secure .tf-panel {
+    padding: 17px;
+  }
+  .secure nav button {
+    padding: 9px;
+  }
+  .secure nav {
+    gap: 5px;
+  }
+}
+.secure nav button,
+.secure article button {
+  width: auto;
+  display: inline-block;
+}
+.secure .columns form {
+  align-self: start;
+}
+.secure textarea {
+  resize: vertical;
+}
+.secure header span {
+  font-weight: 600;
+}
+.secure button:focus-visible {
+  outline: 3px solid #2299ac;
+  outline-offset: 2px;
+}
