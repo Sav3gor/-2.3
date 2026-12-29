@@ -1,3 +1,4 @@
+import { changeStatus } from './status.js';
 import { HttpError, json } from './http.js';
 import { authRoute, currentUser } from './auth.js';
 import { resourceRoute } from './resources.js';
@@ -12,6 +13,8 @@ export default {
       if (path.startsWith('/api/auth/'))
         return await authRoute(request, DB, path);
       const user = await currentUser(request, DB);
+      const card = path.match(/^[/]api[/]tasks[/]([^/]+)[/]status$/);
+      if (card) return await changeStatus(request, DB, card[1], user.id);
       return await resourceRoute(request, DB, path, user.id);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);

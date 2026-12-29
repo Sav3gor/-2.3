@@ -66,6 +66,31 @@ try {
   assert.equal(t.owner_id, first.user.id);
   assert.equal(t.project_id, p.id);
   const path = 'tasks/' + t.id;
+  assert.equal(t.status_version, 0);
+  const move = { status: 'in_progress', version: 0 };
+  const patch = (code, token, data) =>
+    check('Kanban', 'PATCH', path + '/status', code, token, data);
+  async function verifyCard(status, version) {
+    const row = await check('Kanban', 'GET', path, 200, A);
+    assert.equal(row.status, status);
+    assert.equal(row.status_version, version);
+  }
+  await patch(401, null, move);
+  await patch(404, B, move);
+  await patch(400, A, { ...move, version: -1 });
+  await patch(400, A, { ...move, status: 'broken' });
+  await patch(200, A, move);
+  await verifyCard('in_progress', 1);
+  await patch(200, A, move);
+  await verifyCard('in_progress', 1);
+  await patch(409, A, { ...move, status: 'done' });
+  await verifyCard('in_progress', 1);
+  await check('Kanban', 'PUT', path, 200, A, {
+    ...payload,
+    status: 'in_progress',
+    description: 'Опис',
+  });
+  await verifyCard('in_progress', 1);
   const project = 'projects/' + p.id;
   assert.deepEqual(await check(8, 'GET', 'tasks', 200, B), []);
   await check(9, 'GET', path, 404, B);
@@ -77,6 +102,7 @@ try {
     status: 'done',
     priority: 'high',
   });
+  await verifyCard('done', 2);
   assert.equal(edited.priority, 'high');
   assert.equal(edited.owner_id, first.user.id);
   await check(14, 'DELETE', project, 409, A);
@@ -93,6 +119,7 @@ try {
   await check('+', 'PUT', project, 200, A, { name: 'Змінений' });
   await check('+', 'DELETE', path, 200, A);
   await check('+', 'GET', path, 404, A);
+  await patch(404, A, move);
   await check('+', 'DELETE', project, 200, A);
   await check(15, 'POST', 'auth/logout', 200, A);
   await check(16, 'GET', 'auth/me', 401, A);

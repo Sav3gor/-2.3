@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue';
 import { api } from '../services/secureApi.js';
 import { useAuthStore } from '../stores/auth.js';
+const emit = defineEmits(['back', 'logged-out']);
 const auth = useAuthStore();
 const kind = ref('tasks');
 const rows = ref([]);
@@ -81,7 +82,7 @@ function remove(id) {
 }
 onMounted(() => run(load));
 const states = {
-  todo: 'До виконання',
+  todo: 'Нове',
   in_progress: 'У роботі',
   done: 'Виконано',
 };
@@ -95,6 +96,7 @@ function switchTo(value) {
 <template>
   <section class="desk">
     <nav>
+      <button :disabled="busy" @click="emit('back')">← На дошку</button>
       <button
         v-for="(label, value) in { tasks: 'Завдання', projects: 'Проєкти' }"
         :key="value"
@@ -104,7 +106,16 @@ function switchTo(value) {
       >
         {{ label }}
       </button>
-      <button class="out" :disabled="busy" @click="run(() => auth.logout())">
+      <button
+        class="out"
+        :disabled="busy"
+        @click="
+          run(async () => {
+            await auth.logout();
+            emit('logged-out');
+          })
+        "
+      >
         Вийти
       </button>
     </nav>
