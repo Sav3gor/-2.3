@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { readBoard, enqueue, settle } from '../services/boardDb';
 import { syncBoard } from '../services/syncBoard';
+import { isStatusConflict } from '../services/statusConflict';
 import { session } from '../services/secureApi';
 import { useAuthStore } from '../stores/auth';
 const { owner } = defineProps({ owner: { type: String, required: true } });
@@ -15,6 +16,7 @@ const online = ref(navigator.onLine),
   error = ref('');
 const channel = new BroadcastChannel('taskflow-board-' + owner);
 const issues = computed(() => board.value.pending.filter((e) => e.issue));
+const conflictCount = computed(() => board.value.pending.filter(isStatusConflict).length);
 const columns = computed(() => {
   const edits = new Map(board.value.pending.map((e) => [e.taskId, e]));
   const groups = { todo: [], in_progress: [], done: [] };
@@ -119,6 +121,7 @@ onUnmounted(() => {
           online ? 'Онлайн' : 'Офлайн'
         }}</span>
         <strong>Черга: {{ board.pending.length }}</strong>
+        <strong :class="{ conflicts: conflictCount > 0 }">Конфлікти: {{ conflictCount }}</strong>
         <small v-if="busy">Оновлення…</small>
       </div>
     </div>
@@ -130,7 +133,7 @@ onUnmounted(() => {
       </div>
       <button :disabled="busy" @click="accept(edit)">
         {{
-          edit.issue.startsWith('409')
+          isStatusConflict(edit)
             ? 'Прийняти стан сервера'
             : 'Прибрати зміну'
         }}
@@ -202,6 +205,8 @@ onUnmounted(() => {
 .summary h1 {
   margin: 0;
 }
+.summary > div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.summary .conflicts { color: #954100; }
 .summary span,
 .waiting {
   font-weight: 600;

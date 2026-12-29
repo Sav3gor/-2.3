@@ -38,11 +38,11 @@ export async function settle(owner, decisions, cards) {
   const tx = (await connect()).transaction(stores, 'readwrite');
   const out = tx.objectStore('outbox');
   if (cards) await tx.objectStore('snapshots').put({ owner, cards });
-  for (const { edit, issue } of decisions) {
+  for (const { edit, issue, issueStatus } of decisions) {
     const id = [owner, edit.taskId];
     const current = await out.get(id);
     if (current?.key !== edit.key) continue;
-    if (issue) await out.put({ ...current, issue });
+    if (issue) await out.put({ ...current, issue, issueStatus });
     else await out.delete(id);
   }
   await tx.done;

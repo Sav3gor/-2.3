@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "local": "cd .. && wrangler dev --local --port 8787",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/taskflow.test.mjs && node tests/persistence.test.mjs"
+    "test": "node tests/taskflow.test.mjs && node tests/persistence.test.mjs && node --test tests/conflict-count.test.mjs"
   },
   "dependencies": {
     "@vue/devtools-api": "^8.2.1",

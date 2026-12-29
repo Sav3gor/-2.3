@@ -21,6 +21,7 @@ export async function syncBoard(owner, token) {
         if (![404, 409].includes(error.status)) throw error;
         decisions.push({
           edit,
+          issueStatus: error.status,
           issue:
             error.status === 409
               ? '409 · Статус змінився в іншій вкладці.'
